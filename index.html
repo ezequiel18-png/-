@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>罰ゲームルーレット</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: "Hiragino Sans", "Yu Gothic", sans-serif;
+    background: linear-gradient(135deg, #6a82fb, #fc5c7d);
+    min-height: 100vh;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .card {
+    background: #fff;
+    border-radius: 16px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+    padding: 30px;
+    max-width: 480px;
+    width: 100%;
+    text-align: center;
+  }
+  h1 {
+    margin-top: 0;
+    color: #444;
+    font-size: 1.6em;
+  }
+  h2 {
+    color: #666;
+    font-size: 1.1em;
+    margin: 20px 0 10px;
+  }
+  .input-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .input-row input {
+    flex: 1;
+    padding: 8px 10px;
+    border: 1px solid #ccc;
+    border-radius: 8px;
+    font-size: 1em;
+  }
+  .remove-btn {
+    background: #f4f4f4;
+    border: 1px solid #ccc;
+    border-radius: 8px;
+    width: 36px;
+    cursor: pointer;
+    font-size: 1em;
+    color: #888;
+  }
+  .remove-btn:hover { background: #eee; }
+  .add-btn {
+    background: #f0f0ff;
+    border: 1px dashed #aab;
+    border-radius: 8px;
+    padding: 6px 14px;
+    cursor: pointer;
+    font-size: 0.9em;
+    color: #556;
+    margin-top: 4px;
+  }
+  .add-btn:hover { background: #e6e6ff; }
+  .main-btn {
+    margin-top: 24px;
+    background: linear-gradient(135deg, #fc5c7d, #6a82fb);
+    color: #fff;
+    border: none;
+    border-radius: 24px;
+    padding: 12px 32px;
+    font-size: 1.1em;
+    font-weight: bold;
+    cursor: pointer;
+    transition: transform 0.1s, box-shadow 0.1s;
+  }
+  .main-btn:hover { box-shadow: 0 4px 12px rgba(0,0,0,0.2); }
+  .main-btn:active { transform: scale(0.97); }
+  .main-btn:disabled {
+    background: #ccc;
+    cursor: not-allowed;
+    box-shadow: none;
+  }
+  .sub-btn {
+    margin-top: 14px;
+    background: #fff;
+    color: #666;
+    border: 1px solid #ccc;
+    border-radius: 24px;
+    padding: 8px 20px;
+    font-size: 0.95em;
+    cursor: pointer;
+  }
+  .sub-btn:hover { background: #f5f5f5; }
+
+  .hidden { display: none; }
+
+  /* ルーレット */
+  .wheel-wrap {
+    position: relative;
+    width: 300px;
+    height: 300px;
+    margin: 20px auto;
+  }
+  .pointer {
+    position: absolute;
+    top: -10px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 0;
+    height: 0;
+    border-left: 16px solid transparent;
+    border-right: 16px solid transparent;
+    border-top: 28px solid #444;
+    z-index: 10;
+  }
+  .wheel {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    border: 6px solid #444;
+    position: relative;
+    overflow: hidden;
+    transition: transform 4s cubic-bezier(0.17, 0.67, 0.16, 0.99);
+    transform: rotate(0deg);
+  }
+  .wheel svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .wheel text {
+    font-size: 13px;
+    font-weight: bold;
+    fill: #fff;
+  }
+
+  .result-name {
+    font-size: 1.8em;
+    font-weight: bold;
+    color: #fc5c7d;
+    margin: 10px 0;
+  }
+  .result-penalty {
+    font-size: 1.3em;
+    color: #444;
+    background: #f7f7ff;
+    border-radius: 12px;
+    padding: 12px;
+    margin: 10px 0;
+  }
+</style>
+</head>
+<body>
+<div class="card">
+
+  <!-- セットアップ画面 -->
+  <div id="setup-screen">
+    <h1>🎯 罰ゲームルーレット</h1>
+
+    <h2>参加者(1〜10人)</h2>
+    <div id="participant-list"></div>
+    <button class="add-btn" id="add-participant">+ 参加者を追加</button>
+
+    <h2>罰の候補</h2>
+    <div id="penalty-list"></div>
+    <button class="add-btn" id="add-penalty">+ 罰を追加</button>
+
+    <br>
+    <button class="main-btn" id="start-btn">ルーレット開始</button>
+  </div>
+
+  <!-- ルーレット画面 -->
+  <div id="roulette-screen" class="hidden">
+    <h1>🎯 罰ゲームルーレット</h1>
+    <div class="wheel-wrap">
+      <div class="pointer"></div>
+      <div class="wheel" id="wheel"></div>
+    </div>
+    <button class="main-btn" id="spin-btn">回す！</button>
+  </div>
+
+  <!-- 結果画面 -->
+  <div id="result-screen" class="hidden">
+    <h1>結果発表！</h1>
+    <p>当選者は…</p>
+    <div class="result-name" id="result-name"></div>
+    <p>罰の内容は…</p>
+    <div class="result-penalty" id="result-penalty"></div>
+    <br>
+    <button class="sub-btn" id="replay-btn">もう一度遊ぶ</button>
+  </div>
+
+</div>
+
+<script>
+const MAX_ITEMS = 10;
+
+const participantList = document.getElementById('participant-list');
+const penaltyList = document.getElementById('penalty-list');
+const addParticipantBtn = document.getElementById('add-participant');
+const addPenaltyBtn = document.getElementById('add-penalty');
+const startBtn = document.getElementById('start-btn');
+
+const setupScreen = document.getElementById('setup-screen');
+const rouletteScreen = document.getElementById('roulette-screen');
+const resultScreen = document.getElementById('result-screen');
+
+const wheel = document.getElementById('wheel');
+const spinBtn = document.getElementById('spin-btn');
+const replayBtn = document.getElementById('replay-btn');
+
+const resultName = document.getElementById('result-name');
+const resultPenalty = document.getElementById('result-penalty');
+
+let currentRotation = 0;
+
+function createInputRow(container, placeholder) {
+  const row = document.createElement('div');
+  row.className = 'input-row';
+
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.placeholder = placeholder;
+  input.maxLength = 20;
+
+  const removeBtn = document.createElement('button');
+  removeBtn.className = 'remove-btn';
+  removeBtn.textContent = '×';
+  removeBtn.addEventListener('click', () => {
+    if (container.children.length > 1) {
+      row.remove();
+      updateAddButtons();
+    }
+  });
+
+  row.appendChild(input);
+  row.appendChild(removeBtn);
+  container.appendChild(row);
+  updateAddButtons();
+}
+
+function updateAddButtons() {
+  addParticipantBtn.classList.toggle('hidden', participantList.children.length >= MAX_ITEMS);
+  addPenaltyBtn.classList.toggle('hidden', penaltyList.children.length >= MAX_ITEMS);
+}
+
+addParticipantBtn.addEventListener('click', () => {
+  if (participantList.children.length < MAX_ITEMS) {
+    createInputRow(participantList, `参加者${participantList.children.length + 1}`);
+  }
+});
+
+addPenaltyBtn.addEventListener('click', () => {
+  if (penaltyList.children.length < MAX_ITEMS) {
+    createInputRow(penaltyList, `罰の内容${penaltyList.children.length + 1}`);
+  }
+});
+
+// 初期表示
+createInputRow(participantList, '参加者1');
+createInputRow(penaltyList, '罰の内容1');
+
+function getNames(container, defaultPrefix) {
+  const inputs = container.querySelectorAll('input');
+  const values = [];
+  inputs.forEach((input, i) => {
+    const v = input.value.trim();
+    values.push(v || `${defaultPrefix}${i + 1}`);
+  });
+  return values;
+}
+
+const COLORS = ['#FF6B6B', '#FFD93D', '#6BCB77', '#4D96FF', '#C780FA', '#FF9F45', '#45D6C1', '#F472B6', '#A3A847', '#7C83FD'];
+
+let participants = [];
+let penalties = [];
+
+function buildWheel() {
+  const n = participants.length;
+  const radius = 150;
+  const center = 150;
+  const anglePerSlice = 360 / n;
+
+  let svg = `<svg viewBox="0 0 300 300">`;
+
+  for (let i = 0; i < n; i++) {
+    const startAngle = i * anglePerSlice;
+    const endAngle = startAngle + anglePerSlice;
+
+    if (n === 1) {
+      svg += `<circle cx="150" cy="150" r="150" fill="${COLORS[0]}" />`;
+    } else {
+      const startRad = (Math.PI / 180) * (startAngle - 90);
+      const endRad = (Math.PI / 180) * (endAngle - 90);
+      const x1 = center + radius * Math.cos(startRad);
+      const y1 = center + radius * Math.sin(startRad);
+      const x2 = center + radius * Math.cos(endRad);
+      const y2 = center + radius * Math.sin(endRad);
+      const largeArc = anglePerSlice > 180 ? 1 : 0;
+
+      svg += `<path d="M${center},${center} L${x1},${y1} A${radius},${radius} 0 ${largeArc} 1 ${x2},${y2} Z" fill="${COLORS[i % COLORS.length]}" />`;
+    }
+
+    // テキスト配置
+    if (n === 1) {
+      svg += `<text x="${center}" y="${center}" text-anchor="middle" dominant-baseline="middle">${escapeHtml(participants[i])}</text>`;
+    } else {
+      const midAngle = startAngle + anglePerSlice / 2;
+      const midRad = (Math.PI / 180) * (midAngle - 90);
+      const textRadius = radius * 0.62;
+      const tx = center + textRadius * Math.cos(midRad);
+      const ty = center + textRadius * Math.sin(midRad);
+
+      svg += `<text x="${tx}" y="${ty}" text-anchor="middle" dominant-baseline="middle" transform="rotate(${midAngle}, ${tx}, ${ty})">${escapeHtml(participants[i])}</text>`;
+    }
+  }
+
+  svg += `</svg>`;
+  wheel.innerHTML = svg;
+}
+
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+startBtn.addEventListener('click', () => {
+  participants = getNames(participantList, '参加者');
+  penalties = getNames(penaltyList, '罰');
+
+  currentRotation = 0;
+  wheel.style.transition = 'none';
+  wheel.style.transform = 'rotate(0deg)';
+  buildWheel();
+  // force reflow so the next transition works
+  void wheel.offsetWidth;
+  wheel.style.transition = 'transform 4s cubic-bezier(0.17, 0.67, 0.16, 0.99)';
+
+  setupScreen.classList.add('hidden');
+  resultScreen.classList.add('hidden');
+  rouletteScreen.classList.remove('hidden');
+  spinBtn.disabled = false;
+});
+
+spinBtn.addEventListener('click', () => {
+  spinBtn.disabled = true;
+
+  const n = participants.length;
+  const anglePerSlice = 360 / n;
+
+  // 当選者を先に決定
+  const winnerIndex = Math.floor(Math.random() * n);
+
+  // ポインターは上(0度)を指している。
+  // セグメントiの中心角度 = i * anglePerSlice + anglePerSlice/2
+  // 回転後にこの中心角度が0度(上)に来るようにする
+  const winnerCenterAngle = winnerIndex * anglePerSlice + anglePerSlice / 2;
+
+  // 現在の回転角度に、追加で複数回転 + 補正角度を加える
+  const extraSpins = 4 + Math.floor(Math.random() * 3); // 4〜6周
+  const targetRotation = currentRotation + extraSpins * 360 + (360 - winnerCenterAngle) - (currentRotation % 360);
+
+  currentRotation = targetRotation;
+  wheel.style.transform = `rotate(${targetRotation}deg)`;
+
+  setTimeout(() => {
+    showResult(winnerIndex);
+  }, 4200);
+});
+
+function showResult(winnerIndex) {
+  const winnerName = participants[winnerIndex];
+  const penalty = penalties[Math.floor(Math.random() * penalties.length)];
+
+  resultName.textContent = winnerName;
+  resultPenalty.textContent = penalty;
+
+  rouletteScreen.classList.add('hidden');
+  resultScreen.classList.remove('hidden');
+}
+
+replayBtn.addEventListener('click', () => {
+  resultScreen.classList.add('hidden');
+  setupScreen.classList.remove('hidden');
+});
+</script>
+</body>
+</html>
